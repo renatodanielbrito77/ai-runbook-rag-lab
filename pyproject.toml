@@ -1,0 +1,9 @@
+[project]
+name = "ai-runbook-rag-lab"
+version = "0.1.0"
+description = "RAG local de runbooks fictícios em português usando Ollama e Qdrant."
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
