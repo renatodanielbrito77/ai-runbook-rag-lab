@@ -27,7 +27,7 @@ ollama pull qwen3:1.7b
 docker compose up -d qdrant
 ```
 
-O Compose liga o Qdrant deste projeto somente em `127.0.0.1:16333`, sem exposição na rede. A porta foi escolhida para não disputar a porta `6333` de outro laboratório local. O exemplo usa `127.0.0.1:11434` para selecionar explicitamente o Ollama do host, evitando a porta IPv6 do container de outro laboratório.
+O Compose liga o Qdrant deste projeto somente em `127.0.0.1:16333`, sem exposição na rede. A porta foi escolhida para não disputar a porta `6333` de outro laboratório local. O exemplo usa `127.0.0.1:11434` para selecionar explicitamente o Ollama do host, evitando a porta IPv6 do container de outro laboratório. O Dockerfile e as imagens do Compose usam digests verificados; os nomes dos modelos permanecem configuráveis.
 
 ## Uso
 
@@ -36,6 +36,19 @@ python -m app ingest
 python -m app inspect "quais campos descrevem o pool de conexões?"
 python -m app ask "quais campos descrevem o pool de conexões?"
 ```
+
+### Integração reproduzível com Docker Compose
+
+O perfil `integration` inicia uma instância própria de Ollama, baixa os dois modelos no volume `ollama_models` e executa a ingestão dentro do container da aplicação. Ele não usa o Ollama ou o Qdrant de outros laboratórios:
+
+```bash
+docker compose --profile integration up --build --abort-on-container-exit app
+docker compose --profile integration run --rm app python -m app inspect "quais campos descrevem o pool de conexões?"
+docker compose --profile integration run --rm app python -m app ask "quais percentis são citados no runbook de alta latência?"
+docker compose --profile integration down
+```
+
+O Qdrant do perfil padrão permanece publicado somente em `127.0.0.1:16333`. No perfil de integração, a comunicação da aplicação com Qdrant e Ollama ocorre pela rede interna da Compose; a porta externa do Ollama, quando usada, é `127.0.0.1:11435`.
 
 Para alterar modelos, limiar ou URLs, copie `.env.example` para `.env` e carregue as variáveis no shell; o MVP não carrega `.env` automaticamente:
 
@@ -76,7 +89,7 @@ Esta primeira entrega não cria interface web, endpoint HTTP, agente, execução
 
 Itens ainda não implementados ou que exigem uma decisão explícita:
 
-- **P0 — integração reprodutível:** adicionar um perfil Docker Compose opcional para Ollama com armazenamento suficiente e validar a inicialização completa sem depender de serviços de outros laboratórios.
+- **CONCLUÍDO — P0 — integração reprodutível:** perfil Docker Compose opcional com Ollama isolado, volume persistente de modelos, pull explícito dos modelos, imagens pinadas por digest e aplicação apontada para Qdrant/Ollama internos. Validação concluída com build, download dos modelos, ingestão de 20 trechos, inspeção de contexto, consulta com LLM e abstenção.
 - **P0 — contrato de configuração:** validar modelos, URLs, dimensão vetorial e limiar no início da CLI, com mensagens de erro orientativas.
 - **P1 — qualidade de recuperação:** criar um conjunto de avaliação com perguntas respondíveis e não respondíveis, medir precisão dos três resultados e calibrar `MIN_RELEVANCE` com evidência.
 - **P1 — testes de integração:** automatizar testes contra Qdrant/Ollama locais, mantendo a suíte unitária sem serviços.

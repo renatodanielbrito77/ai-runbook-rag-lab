@@ -1,11 +1,56 @@
 services:
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant@sha256:9bfc89f9914fc14876a88c05270685921a55b8877b254a98bcc1cc2f0a424cd2
     restart: unless-stopped
     ports:
       - "127.0.0.1:16333:6333"
     volumes:
       - qdrant_storage:/qdrant/storage
 
+  ollama:
+    image: ollama/ollama@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+    profiles: [integration]
+    ports:
+      - "127.0.0.1:11435:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  ollama-models:
+    image: ollama/ollama@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+    profiles: [integration]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    volumes:
+      - ollama_models:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull nomic-embed-text-v2-moe && ollama pull qwen3:1.7b"]
+
+  app:
+    build:
+      context: .
+    profiles: [integration]
+    depends_on:
+      qdrant:
+        condition: service_started
+      ollama-models:
+        condition: service_completed_successfully
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_MODEL: nomic-embed-text-v2-moe
+      LLM_MODEL: qwen3:1.7b
+      QDRANT_COLLECTION: runbooks
+      TOP_K: "3"
+      MIN_RELEVANCE: "0.35"
+
 volumes:
   qdrant_storage:
+  ollama_models:

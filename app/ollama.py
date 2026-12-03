@@ -40,7 +40,13 @@ class Ollama:
         result = request_json(
             "POST",
             f"{self.settings.ollama_url}/api/generate",
-            {"model": self.settings.llm_model, "prompt": prompt, "stream": False},
+            {
+                "model": self.settings.llm_model,
+                "prompt": prompt,
+                "stream": False,
+                "think": False,
+                "options": {"temperature": 0, "num_predict": 256},
+            },
         )
         answer = result.get("response", "").strip()
         if not answer:
